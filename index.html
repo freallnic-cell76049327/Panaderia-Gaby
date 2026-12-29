@@ -1,1 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Panadería Gaby - Control Rápido</title>
+<style>
+  :root {
+    --bg: #fdf6ec;
+    --card: #ffffff;
+    --primary: #8d4925;
+    --primary-dark: #6b3416;
+    --accent: #e07a5f;
+    --green: #2a9d8f;
+    --text: #2f2622;
+    --border: #e6d5c3;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  
+  header {
+    background: var(--primary); color: #fff; padding: 12px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  header h1 { margin: 0; font-size: 1.1rem; }
+  .badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 12px; font-size: 0.85rem; }
 
+  nav {
+    display: flex; background: #fff; border-bottom: 2px solid var(--border);
+    position: sticky; top: 46px; z-index: 99;
+  }
+  nav button {
+    flex: 1; padding: 12px 4px; border: none; background: none;
+    font-size: 0.9rem; font-weight: 600; color: #7a6a60; cursor: pointer;
+    border-bottom: 3px solid transparent;
+  }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  .container { padding: 12px; max-width: 800px; margin: 0 auto; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+
+  /* Botones de productos */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+  .prod-btn {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 8px; text-align: center; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+    transition: transform 0.08s; display: flex; flex-direction: column; justify-content: space-between; min-height: 92px;
+  }
+  .prod-btn:active { transform: scale(0.95); background: #fff3e6; }
+  .prod-btn.low-stock { border-color: #e63946; background: #fff5f5; }
+  .prod-name { font-weight: 700; font-size: 0.92rem; line-height: 1.2; }
+  .prod-price { color: var(--primary); font-weight: 700; font-size: 0.9rem; margin-top: 4px; }
+  .prod-stock { font-size: 0.72rem; color: #777; margin-top: 2px; }
+
+  /* Carrito panel */
+  .cart-panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px; margin-top: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .cart-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: 0.92rem;
+  }
+  .qty-controls { display: flex; align-items: center; gap: 6px; }
+  .qty-btn {
+    width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg); font-weight: bold; cursor: pointer;
+  }
+  .total-row {
+    display: flex; justify-content: space-between; font-size: 1.25rem; font-weight: 800;
+    margin: 12px 0; color: var(--primary-dark);
+  }
+  .pay-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .pay-row input {
+    flex: 1; padding: 10px; font-size: 1rem; border: 1px solid var(--border); border-radius: 8px;
+  }
+  .btn {
+    width: 100%; padding: 12px; border: none; border-radius: 8px;
+    font-size: 1rem; font-weight: 700; cursor: pointer; color: #fff;
+  }
+  .btn-green { background: var(--green); }
+  .btn-primary { background: var(--primary); }
+  .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); margin-top: 8px; }
+  .btn-danger { background: #c1121f; margin-top: 8px; }
+
+  /* Tablas */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 0.86rem; }
+  th, td { padding: 9px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: #f3e5d8; font-weight: 700; white-space: nowrap; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  input.inv-input { width: 62px; padding: 5px; text-align: right; border: 1px solid var(--border); border-radius: 6px; font-size: 0.86rem; }
+
+  /* Tarjetas resumen */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-card { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+  .stat-label { font-size: 0.78rem; color: #7a6a60; }
+  .stat-val { font-size: 1.3rem; font-weight: 800; color: var(--primary-dark); margin-top: 4px; }
+
+  /* Filtros */
+  .cat-filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+  .chip {
+    padding: 6px 12px; border-radius: 16px; border: 1px solid var(--border);
+    background: #fff; font-size: 0.82rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Modal Ticket */
+  .modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    z-index: 200; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal.open { display: flex; }
+  .modal-box {
+    background: #fff; width: 100%; max-width: 340px; border-radius: 12px; padding: 16px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .ticket-preview {
+    font-family: monospace; font-size: 12px; white-space: pre-wrap;
+    background: #faf8f5; padding: 12px; border: 1px dashed #999; margin-bottom: 12px;
+  }
+  @media print {
+    body * { visibility: hidden; }
+    .ticket-preview, .ticket-preview * { visibility: visible; }
+    .ticket-preview { position: absolute; left: 0; top: 0; width: 58mm; border: none; background: #fff; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🥐 Panadería Gaby</h1>
+  <span class="badge" id="turnoBadge">Turno Abierto</span>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('ventas', this)">Vender</button>
+  <button onclick="showTab('inventario', this)">Inventario</button>
+  <button onclick="showTab('arqueo', this)">Arqueo y Reporte</button>
+</nav>
+
+<div class="container">
+  <!-- PESTAÑA 1: VENTAS -->
+  <div id="tab-ventas" class="tab active">
+    <div class="cat-filters" id="catFilters">
+      <button class="chip active" onclick="filterCat('Todos', this)">Todos</button>
+      <button class="chip" onclick="filterCat('Pan', this)">Pan</button>
+      <button class="chip" onclick="filterCat('Bebidas', this)">Bebidas</button>
+      <button class="chip" onclick="filterCat('Otros', this)">Otros</button>
+    </div>
+
+    <div class="grid" id="productGrid"></div>
+
+    <div class="cart-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong>Orden Actual</strong>
+        <button onclick="clearCart()" style="border:none; background:none; color:#c1121f; font-size:0.82rem; cursor:pointer;">Limpiar</button>
+      </div>
+      <div id="cartItems"><div style="color:#888; font-size:0.85rem;">Tocá un producto para agregar...</div></div>
+      <div class="total-row">
+        <span>TOTAL:</span>
+        <span id="cartTotal">C$ 0.00</span>
+      </div>
+      <div class="pay-row">
+        <input type="number" id="cashInput" placeholder="Paga con C$..." oninput="calcChange()">
+        <div style="display:flex; flex-direction:column; justify-content:center; min-width:95px; text-align:right;">
+          <span style="font-size:0.72rem; color:#666;">Vuelto:</span>
+          <strong id="changeVal" style="color:var(--green);">C$ 0.00</strong>
+        </div>
+      </div>
+      <button class="btn btn-green" onclick="completeSale()">✅ Cobrar e Imprimir</button>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: INVENTARIO -->
+  <div id="tab-inventario" class="tab">
+    <div style="background:#fff; padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+      <strong>Agregar Nuevo Producto</strong>
+      <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:6px; margin-top:8px;">
+        <input type="text" id="newName" placeholder="Nombre" style="padding:8px; border:1px solid var(--border); border-radius:6px;">
+        <input type="number" id="newPrice" placeholder="Precio C$" style="padding:8px; border:1px solid var(--border); border-radius:6px;">
+        <input type="number" id="newStock" placeholder="Inicial" style="padding:8px; border:1px solid var(--border); border-radius:6px;">
+      </div>
+      <div style="display:flex; gap:6px; margin-top:6px;">
+        <select id="newCat" style="flex:1; padding:8px; border:1px solid var(--border); border-radius:6px;">
+          <option value="Pan">Pan</option>
+          <option value="Bebidas">Bebidas</option>
+          <option value="Otros">Otros</option>
+        </select>
+        <button class="btn btn-primary" style="flex:1; padding:8px;" onclick="addProduct()">+ Agregar</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th class="num">Precio C$</th>
+            <th class="num">Inicial</th>
+            <th class="num">Vend.</th>
+            <th class="num">Queda</th>
+          </tr>
+        </thead>
+        <tbody id="invTable"></tbody>
+      </table>
+    </div>
+    <p style="font-size:0.78rem; color:#666; margin-top:8px;">* Podés editar el <strong>Precio C$</strong> y el <strong>Inicial</strong> directamente en la tabla y se guardan al instante.</p>
+  </div>
+
+  <!-- PESTAÑA 3: ARQUEO Y REPORTE -->
+  <div id="tab-arqueo" class="tab">
+    <div class="summary-grid">
+      <div class="stat-card">
+        <div class="stat-label">Venta Total del Día</div>
+        <div class="stat-val" id="repTotalSales">C$ 0.00</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Unidades Vendidas</div>
+        <div class="stat-val" id="repTotalUnits">0</div>
+      </div>
+    </div>
+
+    <div style="background:#fff; padding:12px; border-radius:10px; border:1px solid var(--border); margin-bottom:12px;">
+      <strong>Arqueo de Caja Rápido</strong>
+      <div style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+        <label style="font-size:0.85rem; flex:1;">Efectivo contado en caja (C$):</label>
+        <input type="number" id="countedCash" placeholder="0.00" oninput="calcArqueo()" style="width:120px; padding:8px; font-size:1rem; border:1px solid var(--border); border-radius:6px; text-align:right;">
+      </div>
+      <div id="arqueoDiff" style="margin-top:8px; font-weight:700; text-align:right; font-size:0.95rem;"></div>
+    </div>
+
+    <h3 style="margin:12px 0 6px; font-size:0.95rem;">Detalle de Ventas por Producto</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th class="num">Vendidos</th>
+            <th class="num">Monto C$</th>
+            <th class="num">Sobrante</th>
+          </tr>
+        </thead>
+        <tbody id="repTable"></tbody>
+      </table>
+    </div>
+
+    <button class="btn btn-primary" style="margin-top:14px;" onclick="shareWhatsApp()">📲 Enviar Reporte por WhatsApp</button>
+    <button class="btn btn-outline" onclick="exportCSV()">📥 Exportar Excel (CSV)</button>
+    <button class="btn btn-danger" onclick="closeShift()">🔄 Cerrar Turno (Reiniciar Ventas)</button>
+  </div>
+</div>
+
+<!-- MODAL TICKET -->
+<div class="modal" id="ticketModal">
+  <div class="modal-box">
+    <div class="ticket-preview" id="ticketText"></div>
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir 58mm</button>
+    <button class="btn btn-outline" onclick="closeModal()">Cerrar</button>
+  </div>
+</div>
+
+<script>
+const DEFAULT_PRODUCTS = [
+  { id: 1, name: "Pico", cat: "Pan", price: 10, initial: 80, sold: 0 },
+  { id: 2, name: "Quesadilla", cat: "Pan", price: 15, initial: 50, sold: 0 },
+  { id: 3, name: "Barra de Pan", cat: "Pan", price: 25, initial: 40, sold: 0 },
+  { id: 4, name: "Bollito", cat: "Pan", price: 8, initial: 60, sold: 0 },
+  { id: 5, name: "Torta", cat: "Pan", price: 30, initial: 20, sold: 0 },
+  { id: 6, name: "Rosquillas", cat: "Otros", price: 35, initial: 25, sold: 0 },
+  { id: 7, name: "Café", cat: "Bebidas", price: 20, initial: 50, sold: 0 },
+  { id: 8, name: "Gaseosa", cat: "Bebidas", price: 25, initial: 48, sold: 0 },
+  { id: 9, name: "Refresco Natural", cat: "Bebidas", price: 20, initial: 40, sold: 0 }
+];
+
+let products = JSON.parse(localStorage.getItem('panaderia_gaby_prods')) || DEFAULT_PRODUCTS;
+let cart = [];
+let currentCat = 'Todos';
+
+function save() {
+  localStorage.setItem('panaderia_gaby_prods', JSON.stringify(products));
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'inventario') renderInventory();
+  if (name === 'arqueo') renderReport();
+}
+
+function filterCat(cat, btn) {
+  currentCat = cat;
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderProducts();
+}
+
+function renderProducts() {
+  const grid = document.getElementById('productGrid');
+  grid.innerHTML = '';
+  products
+    .filter(p => currentCat === 'Todos' || p.cat === currentCat)
+    .forEach(p => {
+      const rem = p.initial - p.sold;
+      const div = document.createElement('div');
+      div.className = 'prod-btn' + (rem <= 5 ? ' low-stock' : '');
+      div.onclick = () => addToCart(p.id);
+      div.innerHTML = `
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-price">C$ ${p.price.toFixed(2)}</div>
+        <div class="prod-stock">Disp: ${rem}</div>
+      `;
+      grid.appendChild(div);
+    });
+}
+
+function addToCart(id) {
+  const prod = products.find(p => p.id === id);
+  const rem = prod.initial - prod.sold;
+  const item = cart.find(c => c.id === id);
+  const currentQty = item ? item.qty : 0;
+  if (currentQty + 1 > rem) {
+    alert(`No hay suficiente inventario de ${prod.name} (Quedan ${rem})`);
+    return;
+  }
+  if (item) item.qty++;
+  else cart.push({ id: prod.id, name: prod.name, price: prod.price, qty: 1 });
+  renderCart();
+}
+
+function changeQty(id, delta) {
+  const item = cart.find(c => c.id === id);
+  if (!item) return;
+  const prod = products.find(p => p.id === id);
+  const rem = prod.initial - prod.sold;
+  if (item.qty + delta > rem) return alert('Sin suficiente stock');
+  item.qty += delta;
+  if (item.qty <= 0) cart = cart.filter(c => c.id !== id);
+  renderCart();
+}
+
+function clearCart() {
+  cart = [];
+  document.getElementById('cashInput').value = '';
+  renderCart();
+}
+
+function renderCart() {
+  const el = document.getElementById('cartItems');
+  if (cart.length === 0) {
+    el.innerHTML = '<div style="color:#888; font-size:0.85rem;">Tocá un producto para agregar...</div>';
+    document.getElementById('cartTotal').textContent = 'C$ 0.00';
+    calcChange();
+    return;
+  }
+  let total = 0;
+  el.innerHTML = cart.map(item => {
+    const sub = item.qty * item.price;
+    total += sub;
+    return `
+      <div class="cart-item">
+        <span><strong>${item.name}</strong> (C$ ${item.price})</span>
+        <div class="qty-controls">
+          <button class="qty-btn" onclick="changeQty(${item.id}, -1)">-</button>
+          <span style="min-width:18px; text-align:center;">${item.qty}</span>
+          <button class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+          <span style="min-width:65px; text-align:right; font-weight:700;">C$ ${sub.toFixed(0)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('cartTotal').textContent = 'C$ ' + total.toFixed(2);
+  calcChange();
+}
+
+function getCartTotal() {
+  return cart.reduce((s, i) => s + i.qty * i.price, 0);
+}
+
+function calcChange() {
+  const total = getCartTotal();
+  const paid = parseFloat(document.getElementById('cashInput').value) || 0;
+  const diff = paid - total;
+  document.getElementById('changeVal').textContent = paid > 0 ? `C$ ${diff.toFixed(2)}` : 'C$ 0.00';
+}
+
+function completeSale() {
+  if (cart.length === 0) return alert('Agregá al menos un producto.');
+  const total = getCartTotal();
+  const paid = parseFloat(document.getElementById('cashInput').value) || total;
+  if (paid < total) return alert('El efectivo recibido es menor al total.');
+
+  cart.forEach(item => {
+    const p = products.find(pr => pr.id === item.id);
+    if (p) p.sold += item.qty;
+  });
+  save();
+
+  const now = new Date();
+  let t = `     PANADERIA GABY\n`;
+  t += `Fecha: ${now.toLocaleDateString()} ${now.toLocaleTimeString().slice(0,5)}\n`;
+  t += `----------------------------\n`;
+  cart.forEach(i => {
+    const line = `${i.qty}x ${i.name}`.padEnd(19).slice(0,19);
+    const val = `C$${(i.qty * i.price).toFixed(0)}`.padStart(9);
+    t += `${line}${val}\n`;
+  });
+  t += `----------------------------\n`;
+  t += `TOTAL:`.padEnd(19) + `C$${total.toFixed(2)}`.padStart(9) + `\n`;
+  t += `PAGA CON:`.padEnd(19) + `C$${paid.toFixed(2)}`.padStart(9) + `\n`;
+  t += `VUELTO:`.padEnd(19) + `C$${(paid - total).toFixed(2)}`.padStart(9) + `\n`;
+  t += `\n   ¡Gracias por su compra!\n`;
+
+  document.getElementById('ticketText').textContent = t;
+  document.getElementById('ticketModal').classList.add('open');
+
+  clearCart();
+  renderProducts();
+}
+
+function closeModal() {
+  document.getElementById('ticketModal').classList.remove('open');
+}
+
+function renderInventory() {
+  const tbody = document.getElementById('invTable');
+  tbody.innerHTML = products.map(p => {
+    const rem = p.initial - p.sold;
+    return `
+      <tr>
+        <td><strong>${p.name}</strong><br><small style="color:#888">${p.cat}</small></td>
+        <td class="num"><input class="inv-input" type="number" step="0.5" value="${p.price}" onchange="updatePrice(${p.id}, this.value)"></td>
+        <td class="num"><input class="inv-input" type="number" value="${p.initial}" onchange="updateInitial(${p.id}, this.value)"></td>
+        <td class="num">${p.sold}</td>
+        <td class="num" style="font-weight:700; color:${rem<=5?'#c1121f':'var(--green)'}">${rem}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function updatePrice(id, val) {
+  const p = products.find(pr => pr.id === id);
+  if (p) {
+    p.price = Math.max(0, parseFloat(val) || 0);
+    // Actualizar también si el producto está en el carrito actual
+    const inCart = cart.find(c => c.id === id);
+    if (inCart) inCart.price = p.price;
+    save();
+    renderInventory();
+    renderProducts();
+    renderCart();
+  }
+}
+
+function updateInitial(id, val) {
+  const p = products.find(pr => pr.id === id);
+  if (p) {
+    p.initial = Math.max(0, parseInt(val) || 0);
+    save();
+    renderInventory();
+    renderProducts();
+  }
+}
+
+function addProduct() {
+  const name = document.getElementById('newName').value.trim();
+  const price = parseFloat(document.getElementById('newPrice').value) || 0;
+  const stock = parseInt(document.getElementById('newStock').value) || 0;
+  const cat = document.getElementById('newCat').value;
+  if (!name || price <= 0) return alert('Ingresá nombre y precio válido.');
+  products.push({ id: Date.now(), name, cat, price, initial: stock, sold: 0 });
+  save();
+  document.getElementById('newName').value = '';
+  document.getElementById('newPrice').value = '';
+  document.getElementById('newStock').value = '';
+  renderInventory();
+  renderProducts();
+}
+
+function renderReport() {
+  let totalSales = 0, totalUnits = 0;
+  const tbody = document.getElementById('repTable');
+  tbody.innerHTML = products.map(p => {
+    const amt = p.sold * p.price;
+    totalSales += amt;
+    totalUnits += p.sold;
+    return `
+      <tr>
+        <td>${p.name}</td>
+        <td class="num">${p.sold}</td>
+        <td class="num">C$ ${amt.toFixed(2)}</td>
+        <td class="num">${p.initial - p.sold}</td>
+      </tr>
+    `;
+  }).join('');
+  document.getElementById('repTotalSales').textContent = `C$ ${totalSales.toFixed(2)}`;
+  document.getElementById('repTotalUnits').textContent = totalUnits;
+  calcArqueo();
+}
+
+function calcArqueo() {
+  const totalSales = products.reduce((s, p) => s + p.sold * p.price, 0);
+  const val = document.getElementById('countedCash').value;
+  const diffEl = document.getElementById('arqueoDiff');
+  if (val === '') { diffEl.textContent = ''; return; }
+  const diff = (parseFloat(val) || 0) - totalSales;
+  if (Math.abs(diff) < 0.01) {
+    diffEl.style.color = 'var(--green)';
+    diffEl.textContent = '✅ Caja cuadrada exacta';
+  } else if (diff > 0) {
+    diffEl.style.color = '#2a9d8f';
+    diffEl.textContent = `Sobrante en caja: C$ ${diff.toFixed(2)}`;
+  } else {
+    diffEl.style.color = '#c1121f';
+    diffEl.textContent = `Faltante en caja: C$ ${Math.abs(diff).toFixed(2)}`;
+  }
+}
+
+function shareWhatsApp() {
+  const today = new Date().toLocaleDateString();
+  let total = 0;
+  let msg = `*CIERRE PANADERIA GABY - ${today}*\n\n`;
+  products.forEach(p => {
+    if (p.sold > 0) {
+      const sub = p.sold * p.price;
+      total += sub;
+      msg += `• ${p.name}: ${p.sold} vend. (C$${sub.toFixed(0)}) | Queda: ${p.initial - p.sold}\n`;
+    }
+  });
+  msg += `\n*TOTAL VENTA: C$ ${total.toFixed(2)}*`;
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function exportCSV() {
+  let csv = "Producto,Categoria,Precio,Inicial,Vendido,Sobrante,Total_Cordobas\n";
+  products.forEach(p => {
+    csv += `${p.name},${p.cat},${p.price},${p.initial},${p.sold},${p.initial - p.sold},${p.sold * p.price}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `panaderia-gaby-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function closeShift() {
+  if (!confirm('¿Reiniciar las ventas a 0 y dejar el sobrante actual como nuevo inventario inicial?')) return;
+  products.forEach(p => {
+    p.initial = Math.max(0, p.initial - p.sold);
+    p.sold = 0;
+  });
+  save();
+  document.getElementById('countedCash').value = '';
+  renderProducts();
+  renderReport();
+  alert('Turno cerrado. El sobrante pasó a ser el inventario inicial.');
+}
+
+renderProducts();
+</script>
+</body>
+</html>
