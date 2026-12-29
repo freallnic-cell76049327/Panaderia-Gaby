@@ -312,6 +312,7 @@ const DEFAULT_PRODUCTS = [
 ];
 
 let products = JSON.parse(localStorage.getItem('panaderia_gaby_prods')) || DEFAULT_PRODUCTS;
+let ticketCounter = parseInt(localStorage.getItem('panaderia_gaby_ticket')) || 1;
 let cart = [];
 let currentCat = 'Todos';
 
@@ -437,19 +438,25 @@ function completeSale() {
   });
   save();
 
+  const ticketNum = String(ticketCounter).padStart(4, '0');
+  ticketCounter++;
+  localStorage.setItem('panaderia_gaby_ticket', ticketCounter);
+
   const now = new Date();
   let t = `     PANADERIA GABY\n`;
+  t += `Ticket #: ${ticketNum}\n`;
   t += `Fecha: ${now.toLocaleDateString()} ${now.toLocaleTimeString().slice(0,5)}\n`;
   t += `----------------------------\n`;
-  cart.forEach(i => {
-    const line = `${i.qty}x ${i.name}`.padEnd(19).slice(0,19);
-    const val = `C$${(i.qty * i.price).toFixed(0)}`.padStart(9);
+  cart.forEach((i, idx) => {
+    const line = `${i.qty}x ${i.name}`.padEnd(19).slice(0, 19);
+    const valNum = (i.qty * i.price).toFixed(2);
+    const val = (idx === 0 ? `C$ ${valNum}` : valNum).padStart(9);
     t += `${line}${val}\n`;
   });
   t += `----------------------------\n`;
-  t += `TOTAL:`.padEnd(19) + `C$${total.toFixed(2)}`.padStart(9) + `\n`;
-  t += `PAGA CON:`.padEnd(19) + `C$${paid.toFixed(2)}`.padStart(9) + `\n`;
-  t += `VUELTO:`.padEnd(19) + `C$${(paid - total).toFixed(2)}`.padStart(9) + `\n`;
+  t += `TOTAL:`.padEnd(19) + `${total.toFixed(2)}`.padStart(9) + `\n`;
+  t += `PAGA CON:`.padEnd(19) + `${paid.toFixed(2)}`.padStart(9) + `\n`;
+  t += `VUELTO:`.padEnd(19) + `${(paid - total).toFixed(2)}`.padStart(9) + `\n`;
   t += `\n   ¡Gracias por su compra!\n`;
 
   document.getElementById('ticketText').textContent = t;
@@ -564,7 +571,7 @@ function shareWhatsApp() {
     if (p.sold > 0) {
       const sub = p.sold * p.price;
       total += sub;
-      msg += `• ${p.name}: ${p.sold} vend. (C$${sub.toFixed(0)}) | Queda: ${p.initial - p.sold}\n`;
+      msg += `• ${p.name}: ${p.sold} vend. (${sub.toFixed(0)}) | Queda: ${p.initial - p.sold}\n`;
     }
   });
   msg += `\n*TOTAL VENTA: C$ ${total.toFixed(2)}*`;
